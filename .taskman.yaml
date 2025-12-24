@@ -1,0 +1,15 @@
+# Task Manager Configuration File
+# This file demonstrates the multi-layered configuration system
+
+storage:
+  file: ~/.taskman/tasks.json
+
+task:
+  default_priority: medium
+
+display:
+  show_emoji: true
+  date_format: "2006-01-02"
+
+tui:
+  theme: default

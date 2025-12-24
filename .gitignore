@@ -1,0 +1,52 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+taskman
+task-manager-cli
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+coverage.txt
+coverage.html
+
+# Dependency directories
+vendor/
+
+# Go workspace file
+go.work
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Task manager specific
+.taskman/
+tasks.json
+*.json.bak
+
+# Build artifacts
+bin/
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+
+# Debug files
+debug
+__debug_bin
+
+# Temporary files
+tmp/
+temp/
