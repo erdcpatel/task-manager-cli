@@ -69,6 +69,9 @@ sudo mv taskman /usr/local/bin/
 # Add a task with specific priority
 ./taskman add "Finish project report" --priority high
 ./taskman add "Call dentist" -p low
+
+# Add a task and assign to a team member
+./taskman add "Prepare slides" --priority medium --assignee alice
 ```
 
 #### List Tasks
@@ -83,6 +86,9 @@ sudo mv taskman /usr/local/bin/
 # Filter by priority
 ./taskman list --priority high
 ./taskman list -p medium -a
+ 
+# Filter by assignee
+./taskman list --assignee alice
 ```
 
 #### Complete a Task
@@ -90,6 +96,13 @@ sudo mv taskman /usr/local/bin/
 ```bash
 # Mark task as complete by ID
 ./taskman complete 1
+```
+
+#### Assign a Task
+
+```bash
+# Assign a task to a user
+./taskman assign 3 alice
 ```
 
 #### Delete a Task
@@ -115,6 +128,7 @@ sudo mv taskman /usr/local/bin/
 | `space` | Toggle task completion |
 | `d` | Delete selected task |
 | `a` | Add new task |
+| `A` | Assign selected task |
 | `/` | Filter/search tasks |
 | `q` / `Ctrl+C` | Quit dashboard |
 
@@ -263,11 +277,11 @@ func (m model) View() string
 
 ## 🚧 Future Enhancements
 
-- [ ] Due dates with reminders
-- [ ] Task tags and categories
+- [x] Due dates with reminders (CLI overdue filter)
+- [x] Task tags and categories
 - [ ] Task search and advanced filtering
-- [ ] Export tasks to CSV/Markdown
-- [ ] Task notes and attachments
+- [x] Export tasks to CSV/Markdown
+- [x] Task notes (add/view/clear via CLI and TUI)
 - [ ] Recurring tasks
 - [ ] Task dependencies
 - [ ] Multiple task lists/projects

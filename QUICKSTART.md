@@ -25,6 +25,9 @@ go build -o taskman
 # Add with specific priority
 ./taskman add "Urgent meeting" --priority high
 ./taskman add "Read book" -p low
+
+# Add and assign
+./taskman add "Prepare demo" -p medium --assignee alice
 ```
 
 ### 2. List Tasks
@@ -52,6 +55,13 @@ go build -o taskman
 ```bash
 # Delete a task (use ID from list command)
 ./taskman delete 2
+```
+
+### 5. Assign Tasks
+
+```bash
+# Assign an existing task to a user
+./taskman assign 2 bob
 ```
 
 ### 5. Interactive Dashboard

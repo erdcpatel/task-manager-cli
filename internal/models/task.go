@@ -13,6 +13,9 @@ type Task struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"` // Set when task is marked complete
 	DueDate     *time.Time `json:"due_date,omitempty"`     // Future enhancement: task deadlines
 	Tags        []string   `json:"tags,omitempty"`         // Future enhancement: categorization
+	Assignee    string     `json:"assignee,omitempty"`     // Optional single assignee (username)
+	Category    string     `json:"category,omitempty"`     // Optional category for the task
+	Notes       string     `json:"notes,omitempty"`        // Optional freeform notes for a task
 }
 
 // IsValidPriority checks if a priority string is valid

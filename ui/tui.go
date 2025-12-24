@@ -49,11 +49,30 @@ func (i taskItem) Title() string {
 }
 func (i taskItem) Description() string {
 	created := i.task.CreatedAt.Format("2006-01-02 15:04")
+	// Helper pieces
+	assignee := ""
+	if i.task.Assignee != "" {
+		assignee = fmt.Sprintf(" | Assignee: @%s", i.task.Assignee)
+	}
+	cat := ""
+	if i.task.Category != "" {
+		cat = fmt.Sprintf(" | Category: %s", i.task.Category)
+	}
+	tags := ""
+	if len(i.task.Tags) > 0 {
+		tags = fmt.Sprintf(" | Tags: %s", strings.Join(i.task.Tags, ","))
+	}
+	due := ""
+	if i.task.DueDate != nil {
+		due = fmt.Sprintf(" | Due: %s", i.task.DueDate.Format("2006-01-02"))
+	}
+
 	if i.task.Completed && i.task.CompletedAt != nil {
 		completed := i.task.CompletedAt.Format("2006-01-02 15:04")
-		return fmt.Sprintf("ID: %d | Created: %s | Completed: %s", i.task.ID, created, completed)
+		return fmt.Sprintf("ID: %d | Created: %s | Completed: %s%s%s%s%s", i.task.ID, created, completed, assignee, cat, tags, due)
 	}
-	return fmt.Sprintf("ID: %d | Priority: %s | Created: %s", i.task.ID, i.task.Priority, created)
+
+	return fmt.Sprintf("ID: %d | Priority: %s | Created: %s%s%s%s%s", i.task.ID, i.task.Priority, created, assignee, cat, tags, due)
 }
 
 // Custom item delegate for rendering
@@ -88,6 +107,8 @@ type mode int
 const (
 	modeList mode = iota
 	modeAdd
+	modeAssign
+	modeNotes
 )
 
 // model represents the Bubble Tea application model
@@ -159,6 +180,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mode == modeAdd {
 			return m.updateAddMode(msg)
 		}
+		if m.mode == modeAssign {
+			return m.updateAssignMode(msg)
+		}
+		if m.mode == modeNotes {
+			return m.updateNotesMode(msg)
+		}
 
 		// Handle global keys in list mode
 		switch msg.String() {
@@ -173,6 +200,28 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textInput.Focus()
 			m.message = ""
 			return m, textinput.Blink
+
+		case "A":
+			// Switch to assign mode for selected task
+			if _, ok := m.list.SelectedItem().(taskItem); ok {
+				m.mode = modeAssign
+				m.textInput.Reset()
+				m.textInput.Placeholder = "Assign to (username)..."
+				m.textInput.Focus()
+				m.message = ""
+				return m, textinput.Blink
+			}
+
+		case "n":
+			// Switch to notes mode for selected task
+			if _, ok := m.list.SelectedItem().(taskItem); ok {
+				m.mode = modeNotes
+				m.textInput.Reset()
+				m.textInput.Placeholder = "Enter notes..."
+				m.textInput.Focus()
+				m.message = ""
+				return m, textinput.Blink
+			}
 
 		case " ":
 			// Toggle completion
@@ -235,6 +284,97 @@ func (m model) updateAddMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.mode = modeList
 		m.message = fmt.Sprintf("✅ Added task: %s", description)
 		return m, nil
+	}
+
+	// Update text input
+	var cmd tea.Cmd
+	m.textInput, cmd = m.textInput.Update(msg)
+	return m, cmd
+}
+
+func (m model) updateAssignMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		// Cancel assign mode
+		m.mode = modeList
+		m.message = ""
+		return m, nil
+
+	case "enter":
+		// Assign selected task
+		assignee := strings.TrimSpace(m.textInput.Value())
+		if assignee == "" {
+			m.message = "⚠️  Assignee cannot be empty"
+			return m, nil
+		}
+
+		if i, ok := m.list.SelectedItem().(taskItem); ok {
+			task, err := m.taskManager.GetTask(i.task.ID)
+			if err != nil {
+				m.message = fmt.Sprintf("⚠️  Error: %v", err)
+				return m, nil
+			}
+
+			task.Assignee = assignee
+			if err := m.taskManager.UpdateTask(*task); err != nil {
+				m.message = fmt.Sprintf("⚠️  Error: %v", err)
+				return m, nil
+			}
+
+			// Refresh list items
+			items := make([]list.Item, len(m.taskManager.Tasks))
+			for i, t := range m.taskManager.Tasks {
+				items[i] = taskItem{task: t}
+			}
+			m.list.SetItems(items)
+
+			m.mode = modeList
+			m.message = fmt.Sprintf("✅ Assigned task %d to @%s", task.ID, assignee)
+			return m, nil
+		}
+	}
+
+	// Update text input
+	var cmd tea.Cmd
+	m.textInput, cmd = m.textInput.Update(msg)
+	return m, cmd
+}
+
+func (m model) updateNotesMode(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.mode = modeList
+		m.message = ""
+		return m, nil
+
+	case "enter":
+		// Save notes for selected task
+		note := strings.TrimSpace(m.textInput.Value())
+
+		if i, ok := m.list.SelectedItem().(taskItem); ok {
+			task, err := m.taskManager.GetTask(i.task.ID)
+			if err != nil {
+				m.message = fmt.Sprintf("⚠️  Error: %v", err)
+				return m, nil
+			}
+
+			task.Notes = note
+			if err := m.taskManager.UpdateTask(*task); err != nil {
+				m.message = fmt.Sprintf("⚠️  Error: %v", err)
+				return m, nil
+			}
+
+			// Refresh list items
+			items := make([]list.Item, len(m.taskManager.Tasks))
+			for i, t := range m.taskManager.Tasks {
+				items[i] = taskItem{task: t}
+			}
+			m.list.SetItems(items)
+
+			m.mode = modeList
+			m.message = fmt.Sprintf("✅ Notes saved for task %d", task.ID)
+			return m, nil
+		}
 	}
 
 	// Update text input
@@ -309,6 +449,10 @@ func (m model) View() string {
 
 	if m.mode == modeAdd {
 		view = m.viewAddMode()
+	} else if m.mode == modeAssign {
+		view = m.viewAssignMode()
+	} else if m.mode == modeNotes {
+		view = m.viewNotesMode()
 	} else {
 		view = m.list.View()
 	}
@@ -334,13 +478,31 @@ func (m model) viewAddMode() string {
 	)
 }
 
+func (m model) viewAssignMode() string {
+	return fmt.Sprintf(
+		"\n  %s\n\n  %s\n\n  %s",
+		titleStyle.Render("Assign Task"),
+		m.textInput.View(),
+		helpStyle.Render("enter: assign • esc: cancel"),
+	)
+}
+
+func (m model) viewNotesMode() string {
+	return fmt.Sprintf(
+		"\n  %s\n\n  %s\n\n  %s",
+		titleStyle.Render("Edit Notes"),
+		m.textInput.View(),
+		helpStyle.Render("enter: save • esc: cancel"),
+	)
+}
+
 func (m model) buildStatusBar() string {
 	pending := len(m.taskManager.GetPendingTasks())
 	completed := len(m.taskManager.GetCompletedTasks())
 	total := len(m.taskManager.Tasks)
 
 	stats := fmt.Sprintf(" 📊 Total: %d | ⬜ Pending: %d | ✅ Completed: %d ", total, pending, completed)
-	help := " [a]dd • [space] toggle • [d]elete • [q]uit "
+	help := " [a]dd • [A]ssign • [n]otes • [space] toggle • [d]elete • [q]uit "
 
 	leftPart := statusBarStyle.Render(stats)
 	rightPart := statusBarStyle.Render(help)

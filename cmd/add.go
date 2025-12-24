@@ -12,6 +12,10 @@ import (
 
 var (
 	addPriority string
+	addAssignee string
+	addTags     string
+	addCategory string
+	addDue      string
 )
 
 // addCmd represents the add command
@@ -37,13 +41,39 @@ Examples:
 			return fmt.Errorf("invalid priority: %s (must be high, medium, or low)", addPriority)
 		}
 
+		// Parse tags (comma-separated)
+		tags := []string{}
+		if addTags != "" {
+			raw := strings.Split(addTags, ",")
+			for _, r := range raw {
+				t := strings.TrimSpace(r)
+				if t != "" {
+					tags = append(tags, t)
+				}
+			}
+		}
+
+		// Parse due date if provided (format: YYYY-MM-DD)
+		var duePtr *time.Time
+		if addDue != "" {
+			dateFormat := "2006-01-02"
+			d, err := time.Parse(dateFormat, addDue)
+			if err != nil {
+				return fmt.Errorf("invalid due date: %v (expected format %s)", err, dateFormat)
+			}
+			duePtr = &d
+		}
+
 		// Create new task
 		task := models.Task{
 			Description: description,
 			Priority:    addPriority,
 			Completed:   false,
 			CreatedAt:   time.Now(),
-			Tags:        []string{},
+			Assignee:    addAssignee,
+			Tags:        tags,
+			Category:    addCategory,
+			DueDate:     duePtr,
 		}
 
 		// Add task to manager (this sets the ID)
@@ -61,6 +91,19 @@ Examples:
 		fmt.Printf("   ID: %d\n", addedTask.ID)
 		fmt.Printf("   Description: %s\n", description)
 		fmt.Printf("   Priority: %s%s\n", emoji, addPriority)
+		if addedTask.Assignee != "" {
+			fmt.Printf("   Assignee: @%s\n", addedTask.Assignee)
+		}
+		if addedTask.Category != "" {
+			fmt.Printf("   Category: %s\n", addedTask.Category)
+		}
+		if len(addedTask.Tags) > 0 {
+			fmt.Printf("   Tags: %s\n", strings.Join(addedTask.Tags, ","))
+			fmt.Println()
+		}
+		if addedTask.DueDate != nil {
+			fmt.Printf("   Due: %s\n", addedTask.DueDate.Format(config.GetDateFormat()))
+		}
 
 		return nil
 	},
@@ -71,4 +114,8 @@ func init() {
 
 	// Local flags for add command
 	addCmd.Flags().StringVarP(&addPriority, "priority", "p", config.GetDefaultPriority(), "Task priority (high, medium, low)")
+	addCmd.Flags().StringVarP(&addAssignee, "assignee", "s", "", "Assign task to a user (optional)")
+	addCmd.Flags().StringVarP(&addTags, "tags", "t", "", "Comma-separated tags (e.g., work,urgent)")
+	addCmd.Flags().StringVar(&addCategory, "category", "", "Task category (optional)")
+	addCmd.Flags().StringVar(&addDue, "due", "", "Due date (YYYY-MM-DD)")
 }
